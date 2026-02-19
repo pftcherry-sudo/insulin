@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.json">
+<title>Insulin</title>
+
+<style>
+body {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  background:#f5f6fa;
+  padding:20px;
+  max-width:420px;
+  margin:auto;
+}
+
+.card {
+  background:white;
+  padding:20px;
+  border-radius:16px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.08);
+  margin-bottom:20px;
+}
+
+h2 { text-align:center; margin-bottom:20px; }
+
+input {
+  width:100%;
+  padding:14px;
+  font-size:18px;
+  border-radius:12px;
+  border:1px solid #ddd;
+  margin-bottom:12px;
+}
+
+button {
+  width:100%;
+  padding:14px;
+  font-size:18px;
+  border-radius:12px;
+  border:none;
+  background:#2563eb;
+  color:white;
+  font-weight:bold;
+}
+
+.result {
+  font-size:48px;
+  text-align:center;
+  font-weight:bold;
+}
+
+.status {
+  text-align:center;
+  font-size:14px;
+  color:gray;
+}
+
+.settings-title {
+  font-size:14px;
+  color:#666;
+  margin-top:10px;
+}
+</style>
+</head>
+<body>
+
+<h2>Insulin</h2>
+
+<div class="card">
+  <input type="number" id="bg" placeholder="현재 혈당">
+  <input type="number" id="cho" placeholder="탄수화물 (g)">
+  <button onclick="calculate()">계산</button>
+</div>
+
+<div class="card">
+  <div class="result" id="result">0 U</div>
+  <div class="status" id="info"></div>
+</div>
+
+<div class="card">
+  <div class="settings-title">항암 설정</div>
+  <input type="date" id="chemoStart">
+  <input type="number" id="cycle" value="14" placeholder="주기 길이">
+  <button onclick="saveSettings()">저장</button>
+</div>
+
+<script>
+const ICR0 = 10;
+const ISF0 = 70;
+const TARGET = 110;
+
+function saveSettings(){
+  localStorage.setItem("chemoStart", chemoStart.value);
+  localStorage.setItem("cycle", cycle.value);
+  alert("저장 완료");
+}
+
+function getChemoDay(){
+  const start = localStorage.getItem("chemoStart");
+  const cycle = parseInt(localStorage.getItem("cycle"));
+  if(!start) return 0;
+
+  const today = new Date();
+  const startDate = new Date(start);
+  const diff = Math.floor((today - startDate)/(1000*60*60*24));
+
+  if(diff < 0 || diff >= cycle) return 0;
+  return diff + 1;
+}
+
+function chemoFactor(day){
+  if(day==1) return 0.9;
+  if(day==2) return 0.65;
+  if(day==3) return 0.95;
+  if(day==5 || day==6) return 0.8;
+  if(day==7) return 0.9;
+  return 1.0;
+}
+
+function calculate(){
+  let bg = parseFloat(document.getElementById("bg").value);
+  let cho = parseFloat(document.getElementById("cho").value);
+  if(!bg || !cho) return;
+
+  if(bg < 100){
+    result.innerText = "0 U";
+    info.innerText = "저혈당 위험 구간";
+    return;
+  }
+
+  let day = getChemoDay();
+  let factor = chemoFactor(day);
+
+  let icr = ICR0 * factor;
+  let isf = ISF0 * factor;
+
+  let meal = cho / icr;
+  let correction = bg > TARGET ? (bg - TARGET)/isf : 0;
+
+  let total = meal + correction;
+  let baseTotal = total;
+
+  if(bg < 120) total *= 0.85;
+  if(bg > 180) total *= 1.05;
+
+  let hour = new Date().getHours();
+  if(hour >=22 || hour <=4){
+    if(bg < 160) total *= 0.5;
+    else total *= 0.8;
+  }
+
+  if(total > baseTotal*1.4) total = baseTotal*1.4;
+
+  let finalDose = Math.round(total);
+  if(finalDose < 1) finalDose = 0;
+
+  result.innerText = finalDose + " U";
+  info.innerText = day ? "항암 Day " + day : "휴약기";
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+
+</body>
+</html>

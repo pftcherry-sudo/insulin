@@ -1,0 +1,9 @@
+{
+  "name": "Insulin Calculator",
+  "short_name": "Insulin",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": []
+}
